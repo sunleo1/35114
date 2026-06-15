@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模拟防火墙控制台</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>🛡️ 模拟防火墙控制台</h1>
+    <div class="status-group">
+      <div class="status-pill">
+        <span class="label">代理监听端口</span>
+        <span id="proxyPort" class="value">-</span>
+      </div>
+      <div class="status-pill">
+        <span class="label">默认策略</span>
+        <select id="defaultAction">
+          <option value="deny">默认拒绝</option>
+          <option value="allow">默认允许</option>
+        </select>
+      </div>
+      <div class="status-pill">
+        <span class="label">流量模拟器</span>
+        <label class="switch">
+          <input type="checkbox" id="simToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-card allow">
+      <div class="stat-value" id="statAllowed">0</div>
+      <div class="stat-label">已允许连接</div>
+    </div>
+    <div class="stat-card deny">
+      <div class="stat-value" id="statDenied">0</div>
+      <div class="stat-label">已拦截连接</div>
+    </div>
+    <div class="stat-card total">
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-label">总计事件</div>
+    </div>
+  </div>
+
+  <main class="grid">
+    <section class="card rules-card">
+      <div class="card-header">
+        <h2>规则列表</h2>
+        <button id="addRuleBtn" class="btn primary">+ 新建规则</button>
+      </div>
+      <p class="hint">规则按从上到下的顺序匹配，命中第一条即生效；全部不命中时使用“默认策略”。</p>
+      <table class="rules-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>名称</th>
+            <th>动作</th>
+            <th>协议</th>
+            <th>来源 IP / CIDR</th>
+            <th>目的端口</th>
+            <th>启用</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rulesBody"></tbody>
+      </table>
+    </section>
+
+    <section class="card test-card">
+      <div class="card-header"><h2>规则测试器</h2></div>
+      <p class="hint">输入一个虚拟连接，查看会命中哪条规则、最终是放行还是拦截。</p>
+      <form id="testForm" class="test-form">
+        <label>协议
+          <select name="protocol">
+            <option value="tcp">TCP</option>
+            <option value="udp">UDP</option>
+          </select>
+        </label>
+        <label>来源 IP
+          <input type="text" name="src_ip" value="192.168.1.10" required>
+        </label>
+        <label>目的端口
+          <input type="number" name="dst_port" value="80" min="1" max="65535" required>
+        </label>
+        <button type="submit" class="btn primary">测试</button>
+      </form>
+      <div id="testResult" class="test-result"></div>
+
+      <div class="card-header" style="margin-top:1.5rem;">
+        <h2>真实连接测试</h2>
+      </div>
+      <p class="hint">
+        在本机终端运行: <code>nc 127.0.0.1 <span id="ncPort">8888</span></code>
+        即可发起一次真实 TCP 连接，命中的规则会出现在右侧实时日志中。
+      </p>
+    </section>
+
+    <section class="card log-card">
+      <div class="card-header">
+        <h2>实时连接日志</h2>
+        <button id="clearLogBtn" class="btn ghost">清空显示</button>
+      </div>
+      <div class="log-table-wrapper">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>来源</th>
+              <th>源 IP:端口</th>
+              <th>协议</th>
+              <th>目的端口</th>
+              <th>动作</th>
+              <th>命中规则</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="ruleModal" class="modal hidden">
+  <div class="modal-content">
+    <h2 id="ruleModalTitle">新建规则</h2>
+    <form id="ruleForm">
+      <input type="hidden" name="id">
+      <label>名称
+        <input type="text" name="name" required>
+      </label>
+      <label>动作
+        <select name="action">
+          <option value="allow">允许 (allow)</option>
+          <option value="deny">拒绝 (deny)</option>
+        </select>
+      </label>
+      <label>协议
+        <select name="protocol">
+          <option value="any">any</option>
+          <option value="tcp">tcp</option>
+          <option value="udp">udp</option>
+        </select>
+      </label>
+      <label>来源 IP / CIDR
+        <input type="text" name="src" placeholder="any / 1.2.3.4 / 10.0.0.0/8" value="any">
+      </label>
+      <label>目的端口
+        <input type="text" name="dst_port" placeholder="any / 80 / 1000-2000" value="any">
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" name="enabled" checked> 启用此规则
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="cancelRuleBtn" class="btn ghost">取消</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
